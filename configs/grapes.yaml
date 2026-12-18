@@ -1,0 +1,20 @@
+# Place a copy in the dataset root alongside images/ and labels/.
+train: images/train
+val: images/val
+test: images/test
+nc: 7
+names:
+  0: Damaged
+  1: Intact
+  2: Tight
+  3: Loose
+  4: Immature
+  5: Mature
+  6: MediumMaturity
+
+# Each annotated bunch has three five-column YOLO rows with identical boxes.
+multi_label: true
+label_groups:
+  damage: [0, 1]
+  firmness: [2, 3]
+  maturity: [4, 5, 6]
