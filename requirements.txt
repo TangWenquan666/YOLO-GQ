@@ -1,0 +1,6 @@
+# Tested on Python 3.11. Install matching PyTorch builds for your hardware.
+torch==2.7.1
+torchvision==0.22.1
+ultralytics==8.4.56
+PyYAML>=6.0
+Pillow>=7.1.2
