@@ -45,7 +45,7 @@ data/
 | Attribute | Class IDs in output order |
 | --- | --- |
 | Damage | `0 Damaged`, `1 Intact` |
-| Firmness | `2 Tight`, `3 Loose` |
+| Compactness | `2 Tight`, `3 Loose` |
 | Maturity | `4 Immature`, `5 Mature`, `6 MediumMaturity` |
 
 Each bunch has **three five-column rows with identical coordinates**. Each row contains `class_id center_x center_y width height`, with coordinates normalized to the image dimensions. An intact, tight, mature bunch would have these rows.
