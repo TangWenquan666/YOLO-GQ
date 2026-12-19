@@ -4,3 +4,5 @@ torchvision==0.22.1
 ultralytics==8.4.56
 PyYAML>=6.0
 Pillow>=7.1.2
+scipy>=1.10
+ultralytics-thop==2.0.19

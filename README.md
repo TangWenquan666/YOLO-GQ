@@ -2,7 +2,20 @@
 
 [中文说明](README.zh-CN.md) · [Architecture](yolo_gq/configs/yolo-gq.yaml) · [Dataset template](configs/grapes.yaml)
 
-The core task is **multi-attribute grape bunch detection**: YOLO-GQ localizes grape bunches and predicts visible damage, bunch compactness, and color-based visual maturity. The maturity label describes visible berry coloration, not harvest maturity. This repository contains the Fourier-based YOLO-GQ model architecture, with **3,444,266 parameters**, 20 top-level layers and three detection scales. The command-line tools use `imgsz=640` and provide a standalone workflow; they do not reproduce the paper’s full five-fold protocol by default. No dataset or pretrained weights are included. Bring your own annotated data or a trusted matching checkpoint.
+YOLO-GQ localizes grape bunches and predicts **visible damage, compactness and visual maturity based on berry skin coloration**. Visual maturity describes color only. The released Fourier model has 20 top-level layers and 3,444,266 total parameters, including 16 fixed DFL parameters. The complexity command below uses the unfused model at 640×640 and Ultralytics THOP 2.0.19, counting two operations per MAC. Unsupported operators may be omitted.
+
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| [configs/grapes.yaml](configs/grapes.yaml) | Dataset paths and seven-class definition template |
+| [configs/train_paper.yaml](configs/train_paper.yaml) | Section 3.6 training specification for train.py |
+| [scripts/eval_paper_metrics.py](scripts/eval_paper_metrics.py) | Reference metric and paired-statistics implementation |
+| [yolo_gq/configs/yolo-gq.yaml](yolo_gq/configs/yolo-gq.yaml) | Resolved 3.44 M architecture |
+
+## Data availability
+
+The repository provides the model implementation, configuration, evaluation tools, class definitions; verified paper split manifests are not included. Raw vineyard imagery and complete annotations are laboratory research assets and are not publicly hosted. For controlled, non-commercial academic access, contact the corresponding author. Institutional approval and a data-use agreement are required. No checkpoints or training results are distributed.
 
 ## Install and check
 
@@ -45,7 +58,25 @@ Each bunch has **three five-column rows with identical coordinates**. Each row c
 
 Repeat this pattern for each additional bunch. Keep the class IDs and spelling in the template. The training and validation scripts check the class mapping.
 
-## Train and evaluate
+## Reference workflow based on Section 3.6
+
+Use authorised data arranged into train, validation and test directories. This is a reference implementation of the described settings, not the verified historical pipeline that generated the manuscript tables. Use a trusted local COCO YOLO26n checkpoint with matching backbone tensor names and shapes. The neck, head and unmatched layers retain their fresh initialization. Training uses SGD and linear decay. Validation mAP_attr@0.5 selects the best checkpoint and controls early stopping. The paper trainer explicitly applies torchvision RandomErasing independently to each training image after normalization with probability 0.4. This is a new implementation choice because the upstream detection pipeline ignores this option.
+
+Use seed 0 for screening (Tables 2, 3, 5 and 6). For the Table 4 ablation, follow-up checks and Tables 7 to 9, use seeds 0 through 4 separately on the same split with different run names. Evaluate test data only after locking the model on validation. Only the full model is implemented here.
+
+```bash
+python train.py --config configs/train_paper.yaml --data data/grapes.yaml --coco weights/yolo26n.pt --device 0 --seed 0 --name paper0
+python scripts/eval_paper_metrics.py eval --weights runs/paper0/weights/best.pt --data data/grapes.yaml --split val --device 0
+python scripts/eval_paper_metrics.py eval --weights runs/paper0/weights/best.pt --data data/grapes.yaml --split test --device 0 --output runs/paper0/test.json
+python scripts/eval_paper_metrics.py stats local.csv --reference Base --candidate YOLO-GQ --split test --metric mAP_attr@0.5
+python -c "from yolo_gq import YOLOGQ; from ultralytics.utils.torch_utils import get_flops; m=YOLOGQ().model.eval(); print(sum(p.numel() for p in m.parameters()), get_flops(m,640))"
+```
+
+The evaluator takes the seven decoded sigmoid scores directly. The following candidate limits are explicit implementation choices. Per image, retain up to 300 anchors by maximum score, then up to 300 anchor/class pairs by score, both with a floor of 0.001 and no NMS. For Box AP, rank each candidate anchor once by its maximum and collapse duplicate ground-truth coordinates. At each IoU from 0.50 to 0.95 in steps of 0.05, a candidate takes the highest-IoU available target in its class in descending confidence order. AP uses the Ultralytics interpolated precision envelope across scores. Only P, R and F1 use the paper operating point (IoU 0.50, confidence ≥ 0.35). JSON includes AP50, AP75, AP50_95, class and box P/R/F1, the seven-class mean and the mean of the three within-attribute means. Metrics are fractions. The optional `marginalize12` helper sums combination scores by state using `6*d + 3*c + m` with zero-based within-group indices.
+
+Supply your own CSV with columns `model,seed,split,mAP_attr@0.5` or select a different numeric column using `--metric`. Use one row per model, seed and split and values in [0,1]. The `paired_csv` function returns means, sample SD and two-sided Student t intervals (95%) in percent, paired gains and their intervals in percentage points, and an unadjusted two-sided paired t-test with four degrees of freedom. Constant differences give a null p-value.
+
+## General examples without --config
 
 ```bash
 python train.py --data data/grapes.yaml --device 0

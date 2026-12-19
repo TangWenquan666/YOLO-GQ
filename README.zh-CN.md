@@ -2,7 +2,20 @@
 
 [English](README.md) · [模型配置](yolo_gq/configs/yolo-gq.yaml) · [数据配置模板](configs/grapes.yaml)
 
-本项目的核心是**葡萄串多属性检测**：YOLO-GQ 定位葡萄串，并同时预测可见损伤、果串紧实度和基于果皮着色的视觉成熟度。视觉成熟度仅描述可见着色状态，不作为采收成熟度的判据。仓库提供频域版 YOLO-GQ 模型，包含 20 个顶层模块和 3,444,266 个参数。训练、验证和推理入口使用 `imgsz=640`；独立命令行流程默认不复现论文完整的五折实验方案。仓库不含数据集或预训练权重，请自行准备。
+YOLO-GQ 定位葡萄串，并预测**可见损伤、紧实度和基于果皮着色的视觉成熟度**。视觉成熟度只描述着色状态。公开模型采用频域结构，含 20 个顶层模块、3,444,266 个总参数，其中 16 个为固定 DFL 参数。下方复杂度命令使用未融合模型和 Ultralytics THOP 2.0.19，按 640×640、每次乘加两次运算估算，可能遗漏未支持的算子。
+
+## 目录说明
+
+| 路径 | 用途 |
+| --- | --- |
+| [configs/grapes.yaml](configs/grapes.yaml) | 数据路径与七类定义模板 |
+| [configs/train_paper.yaml](configs/train_paper.yaml) | train.py 可读的第 3.6 节训练配置 |
+| [scripts/eval_paper_metrics.py](scripts/eval_paper_metrics.py) | 论文指标与配对统计 |
+| [yolo_gq/configs/yolo-gq.yaml](yolo_gq/configs/yolo-gq.yaml) | 3.44 M 模型结构 |
+
+## 数据可用性
+
+仓库提供模型实现、配置、评估工具、类别定义；不含经核实的论文划分清单。原始葡萄园图像和完整标注属于实验室科研资产，不公开托管。非商业学术研究可联系通讯作者申请受控访问，须经机构批准并签订数据使用协议。仓库不提供权重或训练结果。
 
 ## 安装与自检
 
@@ -43,7 +56,25 @@ data/
 
 同图多串时，每串再写一组三行。训练和验证入口会核对类别名称及顺序，请保留模板中的映射。
 
-## 训练与验证
+## 基于第 3.6 节的参考流程
+
+请使用获准的数据准备训练、验证和测试目录。下方流程是按稿件设置补写的参考实现，不是经核实生成论文表格的原始流程。请提供本地可信的 COCO YOLO26n 权重。仅加载键名与形状均匹配的骨干张量，颈部、检测头和未匹配层保留新初始化。优化器为 SGD，学习率线性衰减。验证集 mAP_attr@0.5 用于早停和最佳权重选择。框架检测流程原本忽略 erasing。论文模式新增 torchvision RandomErasing，在归一化后以 0.4 的概率逐张处理训练图像。
+
+表 2、3、5、6 初筛用种子 0。表 4 内部消融、补充验证和表 7 至 9 在同一固定划分上分别使用种子 0 至 4，每次更改种子和运行名称。验证集选模结束后才评估测试集。仓库只提供完整模型。
+
+```bash
+python train.py --config configs/train_paper.yaml --data data/grapes.yaml --coco weights/yolo26n.pt --device 0 --seed 0 --name paper0
+python scripts/eval_paper_metrics.py eval --weights runs/paper0/weights/best.pt --data data/grapes.yaml --split val --device 0
+python scripts/eval_paper_metrics.py eval --weights runs/paper0/weights/best.pt --data data/grapes.yaml --split test --device 0 --output runs/paper0/test.json
+python scripts/eval_paper_metrics.py stats local.csv --reference Base --candidate YOLO-GQ --split test --metric mAP_attr@0.5
+python -c "from yolo_gq import YOLOGQ; from ultralytics.utils.torch_utils import get_flops; m=YOLOGQ().model.eval(); print(sum(p.numel() for p in m.parameters()), get_flops(m,640))"
+```
+
+评估直接使用解码后的七维 Sigmoid 分数。以下候选限制为本实现采用的设置。每图按最高分保留至多 300 个候选框，再保留至多 300 个类别与框的组合，两步的分数下限均为 0.001，不执行 NMS。Box AP 以每框最高分排序，合并同坐标真值框。IoU 从 0.50 至 0.95，步长 0.05，每个阈值分别按置信度降序与同类未占用真值框中 IoU 最高者一对一匹配。AP 用 Ultralytics 插值精度包络计算。只有 P、R、F1 使用稿件工作点（IoU 0.50，置信度 ≥ 0.35）。JSON 提供 AP50、AP75、AP50_95、各类与定位 P/R/F1、七类平均、三属性各自类内平均后的等权平均。数值使用 0 到 1 的比例。`marginalize12` 辅助函数按组内从零开始的编号 `6*d + 3*c + m` 将组合分数边缘求和。
+
+自备 CSV，列名为 `model,seed,split,mAP_attr@0.5`，可用 `--metric` 指定其他指标列。每个模型、种子和划分对应一行，指标取值在 [0,1]。`paired_csv` 函数按种子配对，输出百分数均值、样本标准差、95% t 置信区间，以及以百分点计的配对提升及区间，并计算未校正的双侧配对 t 检验（自由度 4）。差值恒定时 p 值返回空值。
+
+## 通用示例（不加 --config）
 
 ```bash
 python train.py --data data/grapes.yaml --device 0
