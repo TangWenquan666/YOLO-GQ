@@ -1,0 +1,33 @@
+# Section 3.6 training specification. One seed per invocation.
+# Tables 2, 3, 5 and 6 screening: seed: 0
+# Table 4, follow-up checks and Tables 7-9: seeds: [0, 1, 2, 3, 4]
+seed: 0
+imgsz: 640
+batch: 64
+epochs: 300
+patience: 50
+amp: true
+deterministic: true
+optimizer: SGD
+lr0: 0.01
+lrf: 0.01
+cos_lr: false
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3.0
+box: 7.5
+cls: 0.5
+dfl: 1.5
+mosaic: 1.0
+close_mosaic: 10
+fliplr: 0.5
+flipud: 0.0
+translate: 0.1
+scale: 0.5
+hsv_h: 0.015
+hsv_s: 0.7
+hsv_v: 0.4
+erasing: 0.4
+mixup: 0.0
+val: true
+split: val
