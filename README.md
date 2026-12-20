@@ -15,7 +15,7 @@ YOLO-GQ localizes grape bunches and predicts **visible damage, compactness and v
 
 ## Data availability
 
-The repository provides the model implementation, configuration, evaluation tools, class definitions; verified paper split manifests are not included. Raw vineyard imagery and complete annotations are laboratory research assets and are not publicly hosted. For controlled, non-commercial academic access, contact the corresponding author. Institutional approval and a data-use agreement are required. No checkpoints or training results are distributed.
+The repository provides the model implementation, class definitions, training configuration, and a reference evaluation workflow. The image filename manifests for the training, validation, and test sets described in Table 1 are available in [splits/](splits/). Raw vineyard imagery and complete annotations are laboratory research assets and are not publicly hosted. For controlled, non-commercial academic access, contact the corresponding author. Institutional approval and a data-use agreement are required. No checkpoints or training results are distributed.
 
 ## Install and check
 
